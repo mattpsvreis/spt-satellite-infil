@@ -1,0 +1,11 @@
+# Changelog
+
+## 1.0.0 — 2026-12-05
+
+First release. By dark, for SPT 4.1.6.
+
+- After a location is chosen, the picker shows that location’s Satellite scan and the spawn points for your side. The point you click is where you spawn.
+- MapVariants selections use the matching Satellite folder (`bigmap`, `bigmap~classic`, and the same pattern for other locations).
+- Fika is optional. A choice made here overrides spawning together.
+- Hard incompatibility with Infil (`net.liquidwarp.infil`). This plugin does not load while that one is installed.
+- Plugin id `net.dark.satelliteinfil`.

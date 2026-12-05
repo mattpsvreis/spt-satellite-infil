@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <SptModKind>Client</SptModKind>
+    <TargetFramework>netstandard2.1</TargetFramework>
+    <SptPublicize>true</SptPublicize>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <None Include="README.md;LICENSE;THIRD-PARTY.md;CHANGELOG.md" CopyToOutputDirectory="PreserveNewest" Visible="false" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,39 @@
+using System.IO;
+using System.Threading.Tasks;
+using EFT;
+using JsonType;
+using Newtonsoft.Json;
+using SPT.Common.Http;
+
+namespace dark.SatelliteInfil.Spawn;
+
+public static class ServerLocations
+{
+    private static readonly JsonSerializer Serializer = JsonSerializer.Create(EftJsonConverters.SerializerSettings);
+
+    public static async Task<LocationSettings.Location> Fetch(string locationKey)
+    {
+        var json = await RequestHandler.GetJsonAsync("/client/locations");
+        return string.IsNullOrEmpty(json) ? null : await Task.Run(() => Extract(json, locationKey));
+    }
+
+    private static LocationSettings.Location Extract(string json, string locationKey)
+    {
+        using var reader = new JsonTextReader(new StringReader(json));
+        while (reader.Read() && !(reader.TokenType == JsonToken.StartObject && reader.Path == "data.locations"))
+        {
+        }
+
+        while (reader.Read() && reader.TokenType == JsonToken.PropertyName)
+        {
+            var key = (string)reader.Value;
+            reader.Read();
+            if (key == locationKey)
+                return Serializer.Deserialize<LocationSettings.Location>(reader);
+
+            reader.Skip();
+        }
+
+        return null;
+    }
+}

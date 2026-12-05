@@ -1,8 +1,33 @@
 <Project>
-  <Import Project="$(SptToolchainDir)Spt.Common.targets" Condition="'$(SptModKind)' != ''" />
-  <Import Project="$(SptToolchainDir)Spt.Client.targets" Condition="'$(SptModKind)' == 'Client'" />
+  <Target Name="GenerateModInfo" BeforeTargets="CoreCompile">
+    <PropertyGroup>
+      <_ModInfoFile>$(IntermediateOutputPath)ModInfo.g.cs</_ModInfoFile>
+      <_ModInfoText><![CDATA[
+namespace $(RootNamespace)%3B
 
-  <Target Name="CheckLoadSafety" AfterTargets="CoreCompile" Condition="'$(SptModKind)' != '' and '$(DesignTimeBuild)' != 'true'">
+internal static class ModInfo
+{
+    public const string Guid = "$(ModGuid)"%3B
+    public const string Name = "$(ModName)"%3B
+    public const string Author = "$(ModAuthor)"%3B
+    public const string Version = "$(Version)"%3B
+    public const string SptVersion = "$(SptVersion)"%3B
+}
+]]></_ModInfoText>
+    </PropertyGroup>
+    <WriteLinesToFile File="$(_ModInfoFile)" Lines="$(_ModInfoText)" Overwrite="true" WriteOnlyWhenDifferent="true" />
+    <ItemGroup>
+      <Compile Include="$(_ModInfoFile)" />
+      <FileWrites Include="$(_ModInfoFile)" />
+    </ItemGroup>
+  </Target>
+
+  <Target Name="CheckLoadSafety" AfterTargets="CoreCompile" Condition="'$(DesignTimeBuild)' != 'true'">
     <Exec Command="pwsh -NoProfile -NonInteractive -File &quot;$(MSBuildThisFileDirectory)check-load-safety.ps1&quot; -AssemblyPath &quot;@(IntermediateAssembly->'%(FullPath)')&quot;" StandardOutputImportance="High" />
+  </Target>
+
+  <Target Name="InstallMod" AfterTargets="Build" Condition="'$(SptDeploy)' == 'true' and '$(DesignTimeBuild)' != 'true'">
+    <Copy SourceFiles="$(TargetPath)" DestinationFolder="$(SPTPath)\BepInEx\plugins" SkipUnchangedFiles="true" />
+    <Message Importance="High" Text="$(MSBuildProjectName) installed to $(SPTPath)\BepInEx\plugins\$(TargetFileName)" />
   </Target>
 </Project>

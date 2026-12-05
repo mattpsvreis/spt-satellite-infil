@@ -36,4 +36,3 @@ SOFTWARE.
 
 - **Satellite** by Fums, CC BY-NC 4.0. *Map scans by Fums (Satellite), CC BY-NC 4.0.* This addon reads the scans from the Satellite install. It does not copy or redistribute them, and it does not patch Satellite.
 - **MapVariants** by LennoxP90, optional. Asked by name through reflection so a missing install does not load a missing type. Used to pick the matching `location~variant` Satellite folder.
-- **Fika**, optional. Client spawn override is reached by name through reflection.

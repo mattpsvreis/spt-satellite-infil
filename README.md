@@ -1,31 +1,23 @@
 # Satellite Infil
+Satellite Infil is a client-sided BepInEx plugin for SPT, by dark. After you pick a location, you choose a spawn point on that location's Satellite map.
 
-Version 1.0.0. By dark. Changes are in [CHANGELOG.md](CHANGELOG.md). A client addon for Satellite (Fums). After you pick a location, it shows that location’s Satellite scan with the spawn points for your side. The point you click is where you spawn.
+## Behaviour
+Shows the Satellite scan for the selected location, including a MapVariants version when one is selected.
+The spawn point you click is where you spawn.
+Does not change Satellite's files.
 
-It does not change Satellite’s files. It reads the map folders Satellite already installed (`SPT_Runtime/user/mods/Satellite/maps`), including variant folders such as `bigmap~classic` when MapVariants (LennoxP90) has one selected. Spawn placement is the same flow as Infil (liquidwarp): the location screen waits, the picker opens, and the chosen point is applied when the raid’s spawn system selects a player spawn.
+## Compatibility
+- Needs Satellite and its maps.
+- MapVariants and Fika are optional.
+- NOT compatible with Infil by Liquidwarp.
 
-The picker draws the scan itself (Satellite’s WebP tiles, composed in the menu). SatelliteOverlay is the in-raid map and is not required here.
+## Install
+1. Download the provided release files.
+2. Drop the files into your root SPT folder, this is where SPT_Runtime and BepInEx folders are located at.
 
-Infil (`net.liquidwarp.infil`) is a hard incompatibility. If that plugin is installed, BepInEx will not load this one. Infil’s source declares the same against this plugin, so an Infil build from that source will not load either. An older Infil DLL does not know about this plugin and will still load; this addon will stay off until that DLL is removed.
-
-## Requirements
-
-- SPT 4.1.x
-- Satellite, with its maps installed
-- MapVariants and Fika are optional. Without MapVariants, the base Satellite folder for that location is used.
-
-## Build
-
-`dotnet build` compiles against `D:\SPT` and installs into `BepInEx\plugins\dark-SatelliteInfil\`. The game assembly is publicized at build time (`BepInEx.AssemblyPublicizer.MSBuild`), the same way SatelliteOverlay is built, so private game members are used directly. References come from that SPT install and are not copied next to the plugin.
-
-Another install: `dotnet build -p:SptPath="D:\other\SPT"`, or a git-ignored `Spt.User.props` next to `Directory.Build.props`:
-
-```xml
-<Project><PropertyGroup><SptPath>D:\other\SPT</SptPath></PropertyGroup></Project>
-```
-
-`dotnet build -p:SptDeploy=false` builds without copying. `dotnet build -t:SptUndeploy` removes the installed folder. The plugin id is `net.dark.satelliteinfil`.
+## Credits
+- Satellite, by Fums. The maps this plugin shows are Satellite's own scans.
+- Infil, by Liquidwarp. Liquidwarp authorized me to recreate Infil's functionality, using Infil as reference, as an addon for Satellite. Infil's code and license are credited in THIRD-PARTY.md.
 
 ## License
-
-MIT. See [LICENSE](LICENSE) and [THIRD-PARTY.md](THIRD-PARTY.md).
+MIT

@@ -9,7 +9,7 @@ Satellite Infil is a client-sided BepInEx plugin that allows the player to pick 
 ## Compatibility
 - Needs Satellite and its maps.
 - Is Map Variants aware, and if you have it, will respect your pick.
-- Compatible with FIKA (raid host/party leader picks) [untested, would appreciate someone playing FIKA to confirm as I don't play FIKA].
+- Compatible with FIKA (raid host/party leader picks) `[untested, would appreciate someone playing FIKA to confirm as I don't play FIKA]`.
 - NOT compatible with Infil by Liquidwarp for obvious reasons.
 
 ## Install

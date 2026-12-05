@@ -11,7 +11,7 @@
   <PropertyGroup>
     <ModName>SatelliteInfil</ModName>
     <ModAuthor>dark</ModAuthor>
-    <ModGuid>net.dark.satelliteinfil</ModGuid>
+    <ModGuid>com.dark.satelliteinfil</ModGuid>
     <Version>1.0.0</Version>
     <SptVersion>4.1.6</SptVersion>
 

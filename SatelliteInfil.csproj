@@ -54,6 +54,13 @@
     </Reference>
   </ItemGroup>
 
+  <ItemGroup>
+    <None Update="native\win-x64\libwebpdecoder.dll">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+      <TargetPath>dark-SatelliteInfil\native\libwebpdecoder.dll</TargetPath>
+    </None>
+  </ItemGroup>
+
   <Target Name="RequireSPTPath" BeforeTargets="ResolveAssemblyReferences">
     <Error Condition="'$(SPTPath)' == '' or !Exists('$(SPTPath)\EscapeFromTarkov_Data\Managed\Assembly-CSharp.dll')" Text="SptPath '$(SPTPath)' is not an SPT install." />
   </Target>

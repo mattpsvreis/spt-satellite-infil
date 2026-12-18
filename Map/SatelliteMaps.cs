@@ -55,7 +55,7 @@ public static class SatelliteMaps
             return null;
 
         using var tiles = new Tiles(versionFolder);
-        using var webp = new WebpDecoder();
+        var webp = new WebpDecoder();
         var rgba = Compose(tiles, webp, cols, rows, Flag(meta["small"]), out var width, out var height);
         if (rgba == null)
             return null;

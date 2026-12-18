@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.1 — 2026-12-18
+
+- Satellite scans are decoded with the bundled libwebp library. The spawn picker no longer needs the Windows WebP Image Extension, so it opens on Windows 11 IoT, LTSC, and other installs that do not have that codec.
+
 ## 1.0.0 — 2026-12-05
 
 First release. By dark, for SPT 4.1.6.

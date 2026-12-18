@@ -28,6 +28,7 @@ internal static class ModInfo
 
   <Target Name="InstallMod" AfterTargets="Build" Condition="'$(SptDeploy)' == 'true' and '$(DesignTimeBuild)' != 'true'">
     <Copy SourceFiles="$(TargetPath)" DestinationFolder="$(SPTPath)\BepInEx\plugins" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="$(TargetDir)$(AssemblyName)\native\libwebpdecoder.dll" DestinationFolder="$(SPTPath)\BepInEx\plugins\$(AssemblyName)\native" SkipUnchangedFiles="true" />
     <Message Importance="High" Text="$(MSBuildProjectName) installed to $(SPTPath)\BepInEx\plugins\$(TargetFileName)" />
   </Target>
 </Project>

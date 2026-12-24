@@ -1,3 +1,4 @@
+using Il2CppInterop.Runtime;
 using TMPro;
 using UnityEngine;
 
@@ -7,7 +8,7 @@ static class UiHelpers
 {
     public static GameObject Create(GameObject parent, string name)
     {
-        var go = new GameObject(name, typeof(RectTransform));
+        var go = new GameObject(name, Il2CppType.Of<RectTransform>());
         go.layer = parent.layer;
         go.transform.SetParent(parent.transform, false);
         var rect = (RectTransform)go.transform;

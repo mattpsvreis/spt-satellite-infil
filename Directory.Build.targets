@@ -26,9 +26,23 @@ internal static class ModInfo
     <Exec Command="pwsh -NoProfile -NonInteractive -File &quot;$(MSBuildThisFileDirectory)check-load-safety.ps1&quot; -AssemblyPath &quot;@(IntermediateAssembly->'%(FullPath)')&quot;" StandardOutputImportance="High" />
   </Target>
 
-  <Target Name="InstallMod" AfterTargets="Build" Condition="'$(SptDeploy)' == 'true' and '$(DesignTimeBuild)' != 'true'">
+  <Target Name="InstallMod" AfterTargets="Build" Condition="'$(InstallMod)' == 'True' and '$(DesignTimeBuild)' != 'true'">
     <Copy SourceFiles="$(TargetPath)" DestinationFolder="$(SPTPath)\BepInEx\plugins" SkipUnchangedFiles="true" />
     <Copy SourceFiles="$(TargetDir)$(AssemblyName)\native\libwebpdecoder.dll" DestinationFolder="$(SPTPath)\BepInEx\plugins\$(AssemblyName)\native" SkipUnchangedFiles="true" />
     <Message Importance="High" Text="$(MSBuildProjectName) installed to $(SPTPath)\BepInEx\plugins\$(TargetFileName)" />
+  </Target>
+
+  <Target Name="PackageRelease" AfterTargets="Build" Condition="'$(PackageRelease)' == 'True'">
+    <PropertyGroup>
+      <_ReleaseZip>$(ReleaseDir).zip</_ReleaseZip>
+    </PropertyGroup>
+    <RemoveDir Directories="$(ReleaseDir)" />
+    <Copy SourceFiles="$(TargetPath)" DestinationFolder="$(ReleaseDir)\BepInEx\plugins" />
+    <Copy SourceFiles="$(TargetDir)$(AssemblyName)\native\libwebpdecoder.dll" DestinationFolder="$(ReleaseDir)\BepInEx\plugins\$(AssemblyName)\native" />
+    <Copy SourceFiles="$(MSBuildThisFileDirectory)CHANGELOG.md;$(MSBuildThisFileDirectory)LICENSE;$(MSBuildThisFileDirectory)README.md;$(MSBuildThisFileDirectory)THIRD-PARTY.md" DestinationFolder="$(ReleaseDir)" />
+    <Delete Files="$(_ReleaseZip)" />
+    <ZipDirectory SourceDirectory="$(ReleaseDir)" DestinationFile="$(_ReleaseZip)" />
+    <RemoveDir Directories="$(ReleaseDir)" />
+    <Message Importance="High" Text="$(MSBuildProjectName) packaged to $(_ReleaseZip)" />
   </Target>
 </Project>

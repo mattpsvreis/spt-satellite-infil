@@ -2,11 +2,13 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Text;
+using System.Text.Json;
+using System.Text.Json.Serialization;
 using dark.SatelliteInfil.UI;
-using Newtonsoft.Json;
-using Newtonsoft.Json.Linq;
+using Il2CppInterop.Runtime.InteropTypes.Arrays;
 using UnityEngine;
 using UnityEngine.UI;
+using Vector3 = System.Numerics.Vector3;
 
 namespace dark.SatelliteInfil.Map;
 
@@ -41,13 +43,16 @@ public static class SatelliteMaps
             return null;
 
         var metaPath = Path.Combine(folder, "meta.json");
-        var meta = JObject.Parse(File.ReadAllText(metaPath));
-        var min = meta["min"] as JArray;
-        var tile = meta["tile"]?.Value<float>() ?? 0f;
-        var cols = meta["cols"]?.Value<int>() ?? 0;
-        var rows = meta["rows"]?.Value<int>() ?? 0;
-        var version = meta["v"]?.ToString();
-        if (min == null || min.Count < 2 || tile <= 0f || cols <= 0 || rows <= 0 || cols > 64 || rows > 64 || string.IsNullOrEmpty(version))
+        using var document = JsonDocument.Parse(File.ReadAllText(metaPath));
+        var meta = document.RootElement;
+        if (!meta.TryGetProperty("min", out var min) || min.ValueKind != JsonValueKind.Array || min.GetArrayLength() < 2)
+            return null;
+
+        var tile = Number(meta, "tile");
+        var cols = (int)Number(meta, "cols");
+        var rows = (int)Number(meta, "rows");
+        var version = Text(meta, "v");
+        if (tile <= 0f || cols <= 0 || rows <= 0 || cols > 64 || rows > 64 || string.IsNullOrEmpty(version))
             return null;
 
         var versionFolder = Path.Combine(folder, version);
@@ -56,26 +61,25 @@ public static class SatelliteMaps
 
         using var tiles = new Tiles(versionFolder);
         var webp = new WebpDecoder();
-        var rgba = Compose(tiles, webp, cols, rows, Flag(meta["small"]), out var width, out var height);
+        var rgba = Compose(tiles, webp, cols, rows, Flag(meta, "small"), out var width, out var height);
         if (rgba == null)
             return null;
 
         var name = Path.GetFileName(folder);
-        var versionName = meta["vname"]?.Type == JTokenType.String ? meta["vname"].Value<string>() : null;
         return new SatellitePrepared
         {
             Key = name,
-            VersionName = versionName,
+            VersionName = StringField(meta, "vname"),
             Rgba = rgba,
             Width = width,
             Height = height,
-            MinEast = min[0].Value<float>(),
-            MinNorth = min[1].Value<float>(),
+            MinEast = min[0].GetSingle(),
+            MinNorth = min[1].GetSingle(),
             SpanEast = cols * tile,
             SpanNorth = rows * tile,
             Rotation = Turn(name),
             Landmarks = ReadExits(Path.Combine(folder, "places.json"), scav),
-            Buildings = ReadBuildings(meta["floors"]?["buildings"]),
+            Buildings = ReadBuildings(meta),
         };
     }
 
@@ -171,43 +175,50 @@ public static class SatelliteMaps
 
     private static string ReadField(string path, string field)
     {
-        using var reader = new JsonTextReader(new StreamReader(path));
-        while (reader.Read())
+        using var document = JsonDocument.Parse(File.ReadAllText(path));
+        return StringField(document.RootElement, field);
+    }
+
+    private static string StringField(JsonElement element, string field) =>
+        element.TryGetProperty(field, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() : null;
+
+    private static string Text(JsonElement element, string field)
+    {
+        if (!element.TryGetProperty(field, out var value))
+            return null;
+        return value.ValueKind switch
         {
-            if (reader.TokenType != JsonToken.PropertyName)
-                continue;
-
-            var name = (string)reader.Value;
-            if (!reader.Read())
-                break;
-
-            if (name == field)
-                return reader.TokenType == JsonToken.String ? (string)reader.Value : null;
-
-            if (reader.TokenType == JsonToken.StartObject || reader.TokenType == JsonToken.StartArray)
-                reader.Skip();
-        }
-
-        return null;
+            JsonValueKind.String => value.GetString(),
+            JsonValueKind.Number => value.GetRawText(),
+            _ => null,
+        };
     }
 
-    private static bool Flag(JToken token)
+    private static float Number(JsonElement element, string field) =>
+        element.TryGetProperty(field, out var value) && value.ValueKind == JsonValueKind.Number ? value.GetSingle() : 0f;
+
+    private static bool Flag(JsonElement element, string field)
     {
-        if (token == null || token.Type == JTokenType.Null)
+        if (!element.TryGetProperty(field, out var token))
             return false;
-        if (token.Type == JTokenType.Boolean)
-            return token.Value<bool>();
-        return token.Value<int>() != 0;
+        return token.ValueKind switch
+        {
+            JsonValueKind.True => true,
+            JsonValueKind.False or JsonValueKind.Null => false,
+            JsonValueKind.Number => token.GetInt32() != 0,
+            _ => false,
+        };
     }
 
-    private static Building[] ReadBuildings(JToken token)
+    private static Building[] ReadBuildings(JsonElement meta)
     {
-        if (token == null)
+        if (!meta.TryGetProperty("floors", out var floors) || floors.ValueKind != JsonValueKind.Object ||
+            !floors.TryGetProperty("buildings", out var buildings) || buildings.ValueKind != JsonValueKind.Array)
             return null;
 
         try
         {
-            return token.ToObject<Building[]>();
+            return JsonSerializer.Deserialize<Building[]>(buildings.GetRawText());
         }
         catch (JsonException)
         {
@@ -317,85 +328,37 @@ public static class SatelliteMaps
         if (!File.Exists(path))
             return marks;
 
-        using var reader = new JsonTextReader(new StreamReader(path));
-        while (reader.Read())
+        using var document = JsonDocument.Parse(File.ReadAllText(path));
+        if (!document.RootElement.TryGetProperty("exits", out var exits) || exits.ValueKind != JsonValueKind.Array)
+            return marks;
+
+        foreach (var exit in exits.EnumerateArray())
         {
-            if (reader.TokenType != JsonToken.PropertyName || (string)reader.Value != "exits")
+            if (exit.ValueKind != JsonValueKind.Object)
                 continue;
-            if (!reader.Read() || reader.TokenType != JsonToken.StartArray)
-                break;
 
-            while (reader.Read() && reader.TokenType != JsonToken.EndArray)
-            {
-                if (reader.TokenType != JsonToken.StartObject)
-                    continue;
+            var text = StringField(exit, "text");
+            var isScav = exit.TryGetProperty("scav", out var scavFlag) && scavFlag.ValueKind == JsonValueKind.True;
+            if (!TryPoint(exit, out var east, out var north))
+                continue;
 
-                string text = null;
-                var isScav = false;
-                var east = 0f;
-                var north = 0f;
-                var hasPoint = false;
-                while (reader.Read() && reader.TokenType != JsonToken.EndObject)
-                {
-                    if (reader.TokenType != JsonToken.PropertyName)
-                        continue;
-
-                    var prop = (string)reader.Value;
-                    if (!reader.Read())
-                        break;
-
-                    switch (prop)
-                    {
-                        case "text" when reader.TokenType == JsonToken.String:
-                            text = (string)reader.Value;
-                            break;
-                        case "scav" when reader.TokenType == JsonToken.Boolean:
-                            isScav = (bool)reader.Value;
-                            break;
-                        case "p" when reader.TokenType == JsonToken.StartArray:
-                            hasPoint = ReadPoint(reader, out east, out north);
-                            break;
-                        default:
-                            if (reader.TokenType == JsonToken.StartObject || reader.TokenType == JsonToken.StartArray)
-                                reader.Skip();
-                            break;
-                    }
-                }
-
-                if (hasPoint && isScav == scav && !string.IsNullOrWhiteSpace(text))
-                    marks.Add(new Landmark(text, east, north));
-            }
-
-            break;
+            if (isScav == scav && !string.IsNullOrWhiteSpace(text))
+                marks.Add(new Landmark(text, east, north));
         }
 
         return marks;
     }
 
-    private static bool ReadPoint(JsonTextReader reader, out float east, out float north)
+    private static bool TryPoint(JsonElement exit, out float east, out float north)
     {
         east = north = 0f;
-        if (!TryNumber(reader, out east) || !TryNumber(reader, out north))
-        {
-            if (reader.TokenType == JsonToken.StartObject || reader.TokenType == JsonToken.StartArray)
-                reader.Skip();
+        if (!exit.TryGetProperty("p", out var point) || point.ValueKind != JsonValueKind.Array || point.GetArrayLength() < 2)
             return false;
-        }
-
-        while (reader.Read() && reader.TokenType != JsonToken.EndArray)
-        {
-        }
-
-        return true;
-    }
-
-    private static bool TryNumber(JsonTextReader reader, out float value)
-    {
-        value = 0f;
-        if (!reader.Read() || (reader.TokenType != JsonToken.Float && reader.TokenType != JsonToken.Integer))
+        if (point[0].ValueKind != JsonValueKind.Number || point[1].ValueKind != JsonValueKind.Number)
             return false;
 
-        value = Convert.ToSingle(reader.Value);
+        east = point[0].GetSingle();
+        north = point[1].GetSingle();
         return true;
     }
 
@@ -485,16 +448,16 @@ public static class SatelliteMaps
 
     internal sealed class Building
     {
-        [JsonProperty("l")] public float[][] Loops { get; set; }
-        [JsonProperty("parts")] public Part[] Parts { get; set; }
+        [JsonPropertyName("l")] public float[][] Loops { get; set; }
+        [JsonPropertyName("parts")] public Part[] Parts { get; set; }
     }
 
     internal sealed class Part
     {
-        [JsonProperty("n")] public int Number { get; set; }
-        [JsonProperty("h")] public float Bottom { get; set; }
-        [JsonProperty("t")] public float Top { get; set; }
-        [JsonProperty("l")] public float[][] Loops { get; set; }
+        [JsonPropertyName("n")] public int Number { get; set; }
+        [JsonPropertyName("h")] public float Bottom { get; set; }
+        [JsonPropertyName("t")] public float Top { get; set; }
+        [JsonPropertyName("l")] public float[][] Loops { get; set; }
     }
 
     internal readonly struct Landmark
@@ -544,7 +507,6 @@ sealed class SatellitePicker : IPickerMap
 
     public SatellitePicker(SatellitePrepared prepared)
     {
-        Key = prepared.Key;
         Name = string.IsNullOrEmpty(prepared.VersionName) ? prepared.Key : $"{prepared.VersionName} ({prepared.Key})";
         _minEast = prepared.MinEast;
         _minNorth = prepared.MinNorth;
@@ -561,7 +523,7 @@ sealed class SatellitePicker : IPickerMap
             name = "Infil " + prepared.Key,
             hideFlags = HideFlags.DontUnloadUnusedAsset,
         };
-        _texture.LoadRawTextureData(prepared.Rgba);
+        _texture.LoadRawTextureData((Il2CppStructArray<byte>)prepared.Rgba);
         _texture.Apply(false, true);
         _sprite = Sprite.Create(_texture, new Rect(0f, 0f, prepared.Width, prepared.Height), new Vector2(0.5f, 0.5f));
         _sprite.hideFlags = HideFlags.DontUnloadUnusedAsset;
@@ -569,7 +531,6 @@ sealed class SatellitePicker : IPickerMap
 
     public string Source => "Satellite";
     public string Name { get; }
-    public string Key { get; }
     public float Rotation => _rotation;
 
     public RectTransform Build(GameObject parent)
@@ -597,18 +558,14 @@ sealed class SatellitePicker : IPickerMap
         var sin = Mathf.Abs(Mathf.Sin(rad));
         var bounds = new Vector2(_spanEast * cos + _spanNorth * sin, _spanEast * sin + _spanNorth * cos);
         var zoom = Mathf.Min(area.rect.width / Mathf.Max(bounds.x, 1f), area.rect.height / Mathf.Max(bounds.y, 1f)) / 1.1f;
-        rect.localScale = Vector3.one * zoom;
+        rect.localScale = UnityEngine.Vector3.one * zoom;
 
         var center = new Vector2(_minEast + _spanEast / 2f, _minNorth + _spanNorth / 2f);
         rect.anchoredPosition = -Rotate(center, _rotation) * zoom;
         return zoom;
     }
 
-    public void OnFitted(float zoom)
-    {
-    }
-
-    public Vector2 ToMap(Vector3 world) => new(world.x, world.z);
+    public Vector2 ToMap(Vector3 world) => new(world.X, world.Z);
 
     public string Describe(Vector3 world)
     {
@@ -670,7 +627,7 @@ sealed class SatellitePicker : IPickerMap
         var bestDistance = SatelliteMaps.NearLandmark;
         foreach (var mark in _landmarks)
         {
-            var distance = new Vector2(world.x - mark.East, world.z - mark.North).magnitude;
+            var distance = new Vector2(world.X - mark.East, world.Z - mark.North).magnitude;
             if (distance < bestDistance)
                 (best, bestDistance) = (mark.Text, distance);
         }
@@ -685,7 +642,7 @@ sealed class SatellitePicker : IPickerMap
         if (half.x < 1f || half.y < 1f)
             return null;
 
-        var offset = new Vector2((world.x - center.x) / half.x, (world.z - center.y) / half.y);
+        var offset = new Vector2((world.X - center.x) / half.x, (world.Z - center.y) / half.y);
         if (offset.magnitude < 0.33f)
             return "middle";
 
@@ -698,18 +655,18 @@ sealed class SatellitePicker : IPickerMap
     {
         foreach (var building in _buildings)
         {
-            if (!Inside(building.Loops, world.x, world.z))
+            if (!Inside(building.Loops, world.X, world.Z))
                 continue;
 
             SatelliteMaps.Part best = null;
             foreach (var part in building.Parts ?? [])
             {
                 var loops = part.Loops != null && part.Loops.Length > 0 ? part.Loops : building.Loops;
-                if (!Inside(loops, world.x, world.z))
+                if (!Inside(loops, world.X, world.Z))
                     continue;
 
                 var top = part.Top > part.Bottom ? part.Top : part.Bottom + 3f;
-                if (world.y + 1f < part.Bottom || world.y > top + 1f)
+                if (world.Y + 1f < part.Bottom || world.Y > top + 1f)
                     continue;
                 if (best == null || part.Bottom >= best.Bottom)
                     best = part;

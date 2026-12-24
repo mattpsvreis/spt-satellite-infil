@@ -3,12 +3,13 @@ using System.Reflection;
 using EFT;
 using HarmonyLib;
 using dark.SatelliteInfil.Spawn;
-using SPT.Reflection.Patching;
+using SPTushonka.Reflection.Patching;
 
 namespace dark.SatelliteInfil.Compat;
 
 /// A Fika client who picked a spawn spawns there, even in a raid set to spawn together.
 /// Fika's members are found by name, so this addon does not reference Fika.
+[IgnoreAutoPatch]
 public class FikaClientSpawnPatch : ModulePatch
 {
     private const string ControllerType = "Fika.Core.Main.GameMode.ClientGameController";
@@ -26,7 +27,7 @@ public class FikaClientSpawnPatch : ModulePatch
         var controller = AccessTools.TypeByName(ControllerType);
         _target = AccessTools.Method(controller, "CheckSpawnTogether", []);
         _getRaidSettings = AccessTools.PropertyGetter(controller, "RaidSettings");
-        if (_target?.ReturnType == typeof(bool) && _getRaidSettings != null)
+        if (_target?.ReturnType == typeof(bool) && _getRaidSettings?.ReturnType == typeof(RaidSettings))
             return new FikaClientSpawnPatch();
 
         Plugin.LogSource.LogWarning("This Fika version's ClientGameController lacks a member this addon uses: in a raid you join, "

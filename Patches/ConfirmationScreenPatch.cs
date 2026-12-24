@@ -4,7 +4,7 @@ using EFT.UI.Matchmaker;
 using HarmonyLib;
 using dark.SatelliteInfil.Spawn;
 using dark.SatelliteInfil.UI;
-using SPT.Reflection.Patching;
+using SPTushonka.Reflection.Patching;
 using TMPro;
 using UnityEngine;
 
@@ -25,7 +25,7 @@ public class ConfirmationScreenPatch : ModulePatch
             if (_text == null)
                 _text = CreateText(__instance._locationName);
 
-            var spawnArea = Describe(raidSettings);
+            var spawnArea = Describe(raidSettings.SelectedLocation?.Id, raidSettings.Side);
             _text.gameObject.SetActive(spawnArea != null);
             _text.text = spawnArea;
         }
@@ -41,9 +41,9 @@ public class ConfirmationScreenPatch : ModulePatch
             Object.Destroy(_text.gameObject);
     }
 
-    private static string Describe(RaidSettings raidSettings)
+    private static string Describe(string locationId, ESideType side)
     {
-        var spot = SpawnChoiceStore.Get(raidSettings.SelectedLocation?.Id, raidSettings.Side);
+        var spot = SpawnChoiceStore.Get(locationId, side);
         if (spot == null)
             return null;
 

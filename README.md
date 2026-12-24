@@ -1,6 +1,8 @@
 # Satellite Infil
 Satellite Infil is a client-sided BepInEx plugin that allows the player to pick a specific spawn point in Tushonka. Right after you pick a map, you then choose a spawn point on that location's Satellite map.
 
+This build is for SPT 5.0.
+
 ## Behaviour
 - Shows the Satellite scan for the selected map, including alternative versions (backports, classics) when one is selected, working out of the box with MapVariants by LennoxP90 as an optional.
 - The spawn point you click is where you spawn.

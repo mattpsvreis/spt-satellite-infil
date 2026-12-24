@@ -78,8 +78,8 @@ sealed class WebpDecoder
                     throw new InvalidOperationException("The WebP decoder is missing an export");
                 }
 
-                _free = (FreeDelegate)Marshal.GetDelegateForFunctionPointer(free, typeof(FreeDelegate));
-                _decode = (DecodeDelegate)Marshal.GetDelegateForFunctionPointer(decode, typeof(DecodeDelegate));
+                _free = Marshal.GetDelegateForFunctionPointer<FreeDelegate>(free);
+                _decode = Marshal.GetDelegateForFunctionPointer<DecodeDelegate>(decode);
             }
         }
 

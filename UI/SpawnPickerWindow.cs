@@ -1,25 +1,25 @@
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using EFT;
 using EFT.InputSystem;
 using EFT.UI;
+using Il2CppInterop.Runtime;
+using Il2CppInterop.Runtime.InteropTypes.Arrays;
 using JsonType;
 using dark.SatelliteInfil.Compat;
 using dark.SatelliteInfil.Map;
 using dark.SatelliteInfil.Spawn;
 using TMPro;
 using UnityEngine;
-using UnityEngine.Events;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
 namespace dark.SatelliteInfil.UI;
 
-public class SpawnPickerWindow : InputNode
+public class SpawnPickerWindow(IntPtr pointer) : InputNode(pointer)
 {
     private static string GroupNote => FikaClientSpawnPatch.Enabled
-        ?"\n\n<color=#B3B3B3><i>With Fika, your choice here overrides spawning together. Without one, in a group set to spawn together, you spawn at the host's location.</i></color>"
+        ? "\n\n<color=#B3B3B3><i>With Fika, your choice here overrides spawning together. Without one, in a group set to spawn together, you spawn at the host's location.</i></color>"
         : "";
 
     private static readonly Vector2 MapSize = new(1320f, 940f);
@@ -61,23 +61,24 @@ public class SpawnPickerWindow : InputNode
         public string Levels;
     }
 
+    internal static bool IsOpen => _instance != null || _cover != null;
+
     public static void Open(IPickerMap picker, LocationSettings.Location location, List<SpawnSpot> spots, ESideType side, InputNode screen, DefaultUIButton ownerButton, Action onNext)
     {
         CloseOpen();
 
         var root = CreateCanvas("InfilPicker");
-        _instance = root.AddComponent<SpawnPickerWindow>();
-        _instance._location = location;
-        _instance._side = side;
-        _instance._ownerButton = ownerButton;
-        _instance._onNext = onNext;
-
-        // Child input nodes get keys before their parent: we see Escape before the location screen does
-        _instance._screen = screen;
-        screen.Add(_instance);
-
         try
         {
+            _instance = root.AddComponent<SpawnPickerWindow>();
+            _instance._location = location;
+            _instance._side = side;
+            _instance._ownerButton = ownerButton;
+            _instance._onNext = onNext;
+
+            // Child input nodes get keys before their parent: we see Escape before the location screen does
+            _instance._screen = screen;
+            screen.Add(_instance);
             _instance._picker = picker;
             _instance.Build(picker, spots);
         }
@@ -114,13 +115,13 @@ public class SpawnPickerWindow : InputNode
         _cover = null;
     }
 
-    private class Cover : InputNode
+    internal class Cover(IntPtr pointer) : InputNode(pointer)
     {
         public InputNode Screen;
 
         public override ETranslateResult TranslateCommand(ECommand command) => ETranslateResult.BlockAll;
 
-        public override void TranslateAxes(ref float[] axes)
+        public override void TranslateAxes(ref Il2CppStructArray<float> axes)
         {
         }
 
@@ -138,7 +139,7 @@ public class SpawnPickerWindow : InputNode
 
     private static GameObject CreateCanvas(string name)
     {
-        var root = new GameObject(name, typeof(RectTransform));
+        var root = new GameObject(name, Il2CppType.Of<RectTransform>());
         var canvas = root.AddComponent<Canvas>();
         canvas.renderMode = RenderMode.ScreenSpaceOverlay;
         canvas.sortingOrder = 1000;
@@ -169,7 +170,7 @@ public class SpawnPickerWindow : InputNode
         BuildPanel(background);
 
         var chosen = SpawnChoiceStore.Get(_location.Id, _side);
-        Select(chosen != null ? _markers.FirstOrDefault(marker => marker.Spot.PointIds.SetEquals(chosen.PointIds)) : null);
+        Select(chosen != null ? _markers.Find(marker => marker.Spot.PointIds.SetEquals(chosen.PointIds)) : null);
     }
 
     private void BuildMap(GameObject parent, IPickerMap picker, List<SpawnSpot> spots)
@@ -189,7 +190,6 @@ public class SpawnPickerWindow : InputNode
 
         var map = picker.Build(mapArea);
         var zoom = picker.Fit(map, mapAreaRect);
-        picker.OnFitted(zoom);
 
         // Dims the map and its labels, under our markers; the mask clips it to the map area
         var dim = UiHelpers.Create(map.gameObject, "Dim");
@@ -279,7 +279,7 @@ public class SpawnPickerWindow : InputNode
         AddButton(panel, "BACK", 30f, Close);
     }
 
-    private void AddButton(GameObject parent, string text, float bottom, UnityAction onClick)
+    private void AddButton(GameObject parent, string text, float bottom, Action onClick)
     {
         var buttonObject = Instantiate(_ownerButton.gameObject, parent.transform, false);
         buttonObject.name = text;
@@ -387,9 +387,14 @@ public class SpawnPickerWindow : InputNode
 
     private void Next()
     {
+        var advance = _onNext;
+        if (advance == null)
+            return;
+
+        _onNext = null;
         SpawnChoiceStore.Set(_location.Id, _side, _selected?.Spot);
         Close();
-        _onNext?.Invoke();
+        advance();
     }
 
     private void Close() => Destroy(gameObject);
@@ -439,7 +444,7 @@ public class SpawnPickerWindow : InputNode
         return GetDefaultBlockResult(command);
     }
 
-    public override void TranslateAxes(ref float[] axes)
+    public override void TranslateAxes(ref Il2CppStructArray<float> axes)
     {
     }
 

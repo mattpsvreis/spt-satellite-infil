@@ -1,52 +1,73 @@
 using System;
-using System.Collections.Generic;
 using BepInEx;
 using BepInEx.Logging;
+using BepInEx.Unity.IL2CPP;
 using dark.SatelliteInfil.Compat;
 using dark.SatelliteInfil.Map;
 using dark.SatelliteInfil.Patches;
 using dark.SatelliteInfil.UI;
-using SPT.Reflection.Patching;
+using Il2CppInterop.Runtime.Injection;
+using SPTushonka.Reflection.Il2Cpp;
+using SPTushonka.Reflection.Patching;
 
 namespace dark.SatelliteInfil;
 
-// NOTE: No class layout (base type, interfaces, fields) in this mod may use a type from other mods directly!
+// Keep optional dependencies out of class layouts, including compiler-generated
+// closures and async state. check-load-safety.ps1 checks the compiled assembly.
 //
-// Fika and MapVariants may both be absent. A class whose layout uses a missing type throws when loaded.
-// Unity's JSON converter scan loads every class. It would fail, leaving the game without its default JSON settings,
-// causing catastrophical issues downstream.
-//
-// Lambdas, closures and locals in async methods count, the compiler turning them into fields.
-//
-// Fika and MapVariants are reached by name, through reflection. Satellite is not a referenced assembly:
+// Fika and MapVariants may both be absent. Satellite is not a referenced assembly:
 // its map scans are files under SPT_Runtime/user/mods/Satellite/maps. This addon does not patch Satellite.
-//
-// The build enforces this rule on the built assembly (check-load-safety.ps1).
-
 [BepInPlugin(ModInfo.Guid, ModInfo.Name, ModInfo.Version)]
 [BepInIncompatibility("net.liquidwarp.infil")]
-[BepInDependency("com.SPT.custom", ModInfo.SptVersion)]
+[BepInDependency("com.sptushonka.custom", ModInfo.SptVersion)]
+[BepInDependency("com.fums.satellite", BepInDependency.DependencyFlags.SoftDependency)]
 [BepInDependency(FikaCompat.Guid, BepInDependency.DependencyFlags.SoftDependency)]
 [BepInDependency("com.lennoxp90.mapvariants", BepInDependency.DependencyFlags.SoftDependency)]
-public class Plugin : BaseUnityPlugin
+public class Plugin : BasePlugin
 {
     public static ManualLogSource LogSource;
+    private PatchManager _patches;
+    private ModulePatch _fika;
 
-    private readonly List<ModulePatch> _patches = [];
-
-    private void Awake()
+    public override void Load()
     {
-        LogSource = Logger;
+        LogSource = Log;
+        MainThread.Install(this);
+        ClassInjector.RegisterTypeInIl2Cpp<SpawnPickerWindow>();
+        ClassInjector.RegisterTypeInIl2Cpp<SpawnPickerWindow.Cover>();
         LogMapSource();
 
-        Enable(new SelectSpawnPointPatch());
-        Enable(new AdvanceScreenPatch(ready: false));
-        Enable(new AdvanceScreenPatch(ready: true));
-        Enable(new ConfirmationScreenPatch());
-        Enable(new RaidStartedPatch());
+        _patches = new PatchManager(this, autoPatch: true);
+        _patches.EnablePatches();
 
-        if (FikaClientSpawnPatch.Create() is { } fikaPatch)
-            FikaClientSpawnPatch.Enabled = Enable(fikaPatch);
+        try
+        {
+            if (FikaClientSpawnPatch.Create() is { } patch)
+            {
+                _patches.EnablePatch(patch);
+                _fika = patch;
+                FikaClientSpawnPatch.Enabled = true;
+            }
+        }
+        catch (Exception ex)
+        {
+            Log.LogWarning($"Could not enable Fika group spawn support: {ex}");
+        }
+    }
+
+    public override bool Unload()
+    {
+        if (_fika != null)
+        {
+            _patches.DisablePatch(_fika);
+            FikaClientSpawnPatch.Enabled = false;
+        }
+        _patches.DisablePatches();
+        SpawnPickerWindow.CloseOpen();
+        SpawnPickerWindow.CloseCover();
+        ConfirmationScreenPatch.RemoveText();
+        Spawn.SpawnChoiceStore.Clear();
+        return true;
     }
 
     private static void LogMapSource()
@@ -55,29 +76,5 @@ public class Plugin : BaseUnityPlugin
         LogSource.LogInfo(satellite
             ? "Spawn picker maps: Satellite"
             : "Spawn picker maps: none (Satellite map folder was not found)");
-    }
-
-    private bool Enable(ModulePatch patch)
-    {
-        try
-        {
-            patch.Enable();
-            _patches.Add(patch);
-            return true;
-        }
-        catch (Exception ex)
-        {
-            LogSource.LogError($"Could not enable {patch.GetType().Name}: {ex}");
-            return false;
-        }
-    }
-
-    private void OnDestroy()
-    {
-        SpawnPickerWindow.CloseOpen();
-        SpawnPickerWindow.CloseCover();
-        ConfirmationScreenPatch.RemoveText();
-        foreach (var patch in _patches)
-            patch.Disable();
     }
 }

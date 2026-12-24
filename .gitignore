@@ -1,6 +1,8 @@
 bin
 obj
 Spt.User.props
+SPT.5.0.local.props
 native/.cache
 native/win-x64/*.lib
 native/win-x64/*.exp
+release/

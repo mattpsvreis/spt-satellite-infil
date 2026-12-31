@@ -235,7 +235,7 @@ public static class SatelliteMaps
         for (var col = 0; col < cols && sample == null; col++)
         {
             sampleName = TileName(col, row, small);
-            sample = tiles.Read(sampleName) ?? tiles.Read(TileName(col, row, small: false));
+            sample = ReadTile(tiles, sampleName, col, row, small);
         }
 
         if (sample == null)
@@ -249,6 +249,9 @@ public static class SatelliteMaps
         height = destH * rows;
         var atlas = new byte[width * height * 4];
         var drawn = 0;
+        // Each tile is copied into the atlas before the next decode. The first tile is
+        // also the sample, so its buffer becomes available once we have drawn it.
+        byte[] scratch = null;
 
         for (var row = 0; row < rows; row++)
         for (var col = 0; col < cols; col++)
@@ -265,12 +268,12 @@ public static class SatelliteMaps
             }
             else
             {
-                bytes = tiles.Read(name) ?? tiles.Read(TileName(col, row, small: false));
+                bytes = ReadTile(tiles, name, col, row, small);
                 if (bytes == null)
                     continue;
                 try
                 {
-                    pixels = webp.Decode(bytes, out sw, out sh);
+                    pixels = webp.Decode(bytes, out sw, out sh, scratch);
                 }
                 catch (InvalidOperationException)
                 {
@@ -279,16 +282,34 @@ public static class SatelliteMaps
             }
 
             Blit(pixels, sw, sh, atlas, width, col * destW, row * destH, destW, destH);
+            scratch = pixels;
             drawn++;
         }
 
         return drawn == 0 ? null : atlas;
     }
 
+    private static byte[] ReadTile(Tiles tiles, string name, int col, int row, bool small)
+    {
+        var tile = tiles.Read(name);
+        return tile == null && small ? tiles.Read(TileName(col, row, small: false)) : tile;
+    }
+
     private static string TileName(int col, int row, bool small) => small ? $"{col}_{row}_s.jpg" : $"{col}_{row}.jpg";
 
     private static void Blit(byte[] src, int sw, int sh, byte[] dst, int dstWidth, int x0, int y0, int dw, int dh)
     {
+        if (sw == dw && sh == dh)
+        {
+            var rowBytes = sw * 4;
+            for (var row = 0; row < sh; row++)
+            {
+                var offset = ((y0 + row) * dstWidth + x0) * 4;
+                Buffer.BlockCopy(src, row * rowBytes, dst, offset, rowBytes);
+            }
+            return;
+        }
+
         for (var y = 0; y < dh; y++)
         {
             var sy0 = y * sh / dh;
@@ -397,13 +418,24 @@ public static class SatelliteMaps
                 return;
 
             _pack = File.Open(pack, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
-            _index = ReadIndex(_pack);
+            try
+            {
+                _index = ReadIndex(_pack);
+            }
+            catch
+            {
+                _pack.Dispose();
+                throw;
+            }
         }
 
         public byte[] Read(string name)
         {
             if (_index != null && _index.TryGetValue(name, out var at))
             {
+                if (at.Offset < 0 || at.Length < 0 || at.Offset > _pack.Length - at.Length)
+                    return null;
+
                 var bytes = new byte[at.Length];
                 _pack.Position = at.Offset;
                 var done = 0;

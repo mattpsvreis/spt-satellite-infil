@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.1.0 - 2026-12-31
+
+- Reuse the WebP pixel buffer after copying each tile. Copy matching tiles by row and fall back to full-size tiles when small ones are missing.
+
 ## 2.0.0 — 2026-12-23
 
 Updated for SPT 5.0.

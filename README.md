@@ -3,6 +3,8 @@ Satellite Infil is a client-sided BepInEx plugin that allows the player to pick 
 
 This build is for SPT 5.0.
 
+**New in 2.1.0** — Satellite maps reuse memory while loading tiles, reducing temporary allocations on the spawn selection screen.
+
 ## Behaviour
 - Shows the Satellite scan for the selected map, including alternative versions (backports, classics) when one is selected, working out of the box with MapVariants by LennoxP90 as an optional.
 - The spawn point you click is where you spawn.

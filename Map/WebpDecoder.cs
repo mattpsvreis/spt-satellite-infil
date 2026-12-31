@@ -8,7 +8,7 @@ namespace dark.SatelliteInfil.Map;
 // tiles with libwebp. The Windows WebP codec is a Store package and is missing on IoT, LTSC, and stripped installs.
 sealed class WebpDecoder
 {
-    public byte[] Decode(byte[] webp, out int width, out int height)
+    public byte[] Decode(byte[] webp, out int width, out int height, byte[] buffer = null)
     {
         var pin = GCHandle.Alloc(webp, GCHandleType.Pinned);
         var decoded = IntPtr.Zero;
@@ -22,7 +22,8 @@ sealed class WebpDecoder
 
             // libwebp's rows start at the top. Unity's texture rows start at the bottom.
             var stride = w * 4;
-            var rgba = new byte[stride * h];
+            int size = stride * h;
+            var rgba = buffer != null && buffer.Length >= size ? buffer : new byte[size];
             for (var y = 0; y < h; y++)
                 Marshal.Copy(IntPtr.Add(decoded, (h - 1 - y) * stride), rgba, y * stride, stride);
 
